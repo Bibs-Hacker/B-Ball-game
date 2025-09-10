@@ -1,0 +1,462 @@
+<!doctype html>
+
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MERAB'S GIGANTIC BRICK GAME</title>
+  <style>
+    /* Reset & body */
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    html,body{height:100%;margin:0}
+    body{
+      background: url('https://files.catbox.moe/b2xl1t.jpg') center/cover fixed no-repeat;
+      display:flex;align-items:center;justify-content:center;overflow:hidden;color:#e6fff7
+    }/* App shell */
+.app{width:min(1100px,96vw);height:min(760px,94vh);background:linear-gradient(180deg, rgba(2,6,23,0.55), rgba(2,6,23,0.65));border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,0.6);backdrop-filter:blur(6px);position:relative;padding:18px;display:grid;grid-template-columns:1fr 320px;gap:18px}
+
+/* Left: game area */
+.game-wrap{background:linear-gradient(180deg, rgba(0,0,0,0.12), rgba(0,0,0,0.18));border-radius:12px;padding:12px;display:flex;flex-direction:column;align-items:center}
+canvas{background:rgba(0,0,0,0.12);border-radius:8px;width:100%;height:100%;display:block}
+.hud{width:100%;display:flex;justify-content:space-between;align-items:center;padding:8px 4px;color:#dffcf0}
+.hud .left,.hud .right{display:flex;gap:12px;align-items:center}
+.pill{background:rgba(255,255,255,0.04);padding:6px 10px;border-radius:999px;font-size:14px}
+
+/* Right: controls */
+.panel{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px;padding:14px;height:100%;display:flex;flex-direction:column;gap:12px}
+.panel h3{margin:0 0 6px 0;font-size:16px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{background:rgba(255,255,255,0.02);padding:10px;border-radius:10px}
+.controls{display:flex;flex-direction:column;gap:8px}
+button{cursor:pointer}
+
+/* footer */
+.footer{position:absolute;left:18px;right:18px;bottom:12px;text-align:center;color:rgba(230,255,247,0.8);font-size:13px}
+
+/* Settings modal */
+.modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:linear-gradient(180deg, rgba(0,0,0,0.5), rgba(0,0,0,0.7));z-index:60}
+.modal.open{display:flex}
+.modal .sheet{width:420px;background:#041022;padding:18px;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,0.7)}
+.row{display:flex;justify-content:space-between;align-items:center;margin:8px 0}
+input[type=range]{width:160px}
+
+/* gift buttons */
+.gifts{display:flex;gap:8px;flex-wrap:wrap}
+.gift{padding:6px 10px;border-radius:10px;background:linear-gradient(90deg,rgba(255,255,255,0.03),rgba(255,255,255,0.02));cursor:pointer}
+
+/* small & responsive */
+@media (max-width:960px){.app{grid-template-columns:1fr;grid-auto-rows:1fr 360px;height:92vh}.panel{height:360px}}
+
+/* neon accents */
+.glow{text-shadow:0 0 8px rgba(0,220,160,0.12),0 0 20px rgba(0,200,180,0.06)}
+
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="game-wrap">
+      <div class="hud">
+        <div class="left">
+          <div class="pill">Level: <span id="level">1</span></div>
+          <div class="pill">Points: <span id="points">0</span></div>
+          <div class="pill">High: <span id="high">0</span></div>
+        </div>
+        <div class="right">
+          <div class="pill">Lives: <span id="lives">3</span></div>
+          <button id="settingsBtn" class="pill">⚙️ Settings</button>
+          <button id="pauseBtn" class="pill">⏸️ Pause</button>
+        </div>
+      </div><div style="flex:1;width:100%;display:flex;align-items:center;justify-content:center">
+    <canvas id="gameCanvas" width="820" height="560"></canvas>
+  </div>
+
+  <div style="margin-top:8px;display:flex;gap:8px;align-items:center;justify-content:center">
+    <div class="pill">Controls: ← → or Move Mouse</div>
+    <div class="pill">Tap to Launch Ball</div>
+  </div>
+</div>
+
+<div class="panel">
+  <h3 class="glow">Game Panel — cool vibes</h3>
+  <div class="stats">
+    <div class="card">
+      <strong>Next reward</strong>
+      <div id="nextReward">+50 pts</div>
+    </div>
+    <div class="card">
+      <strong>Bricks left</strong>
+      <div id="bricksLeft">0</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="card">
+      <h4 style="margin:0 0 8px 0">Gifts — Support dev</h4>
+      <div class="gifts">
+        <div class="gift" data-amount="50">🎁 +50</div>
+        <div class="gift" data-amount="150">🌟 +150</div>
+        <div class="gift" data-amount="350">💎 +350</div>
+        <div class="gift" data-amount="1000">🚀 +1000</div>
+      </div>
+      <small>Click an emoji to gift points to developer (simulated).</small>
+    </div>
+
+    <div class="card">
+      <h4 style="margin:0 0 8px 0">Quick Options</h4>
+      <button id="restartBtn">🔁 Restart Level</button>
+      <button id="skipBtn">⏭️ Skip (cost 500 pts)</button>
+    </div>
+
+    <div class="card">
+      <h4 style="margin:0 0 8px 0">How to play</h4>
+      <ol style="margin:0;padding-left:18px">
+        <li>Move paddle with mouse or ← →.</li>
+        <li>Click or tap to launch ball.</li>
+        <li>Clear all bricks to advance level (up to 1000+).</li>
+      </ol>
+    </div>
+
+  </div>
+
+  <div style="margin-top:auto" class="card">
+    <strong>Save & Share</strong>
+    <div style="margin-top:8px;display:flex;gap:8px">
+      <button id="saveBtn">💾 Save Progress</button>
+      <button id="resetBtn">🧹 Reset All</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">MERAB & BRIAN SYSTEM 2025 — Mega Romantic Hack Vibe — Enjoy 😎</div>
+
+  </div>  <!-- Settings modal -->  <div id="settings" class="modal">
+    <div class="sheet">
+      <h3>Settings</h3>
+      <div class="row"><div>Music</div><div><input id="musicToggle" type="checkbox" checked></div></div>
+      <div class="row"><div>Music volume</div><div><input id="musicVol" type="range" min="0" max="1" step="0.01" value="0.45"></div></div>
+      <div class="row"><div>Sound FX</div><div><input id="fxToggle" type="checkbox" checked></div></div>
+      <div class="row"><div>Ball speed</div><div><input id="speedRange" type="range" min="0.6" max="2.2" step="0.05" value="1"></div></div>
+      <div class="row"><div>Difficulty</div>
+        <div>
+          <select id="difficulty">
+            <option value="easy">Easy</option>
+            <option value="normal" selected>Normal</option>
+            <option value="hard">Hard</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+        <button id="closeSettings">Close</button>
+        <button id="applySettings">Apply</button>
+      </div>
+    </div>
+  </div><audio id="bgm" loop src=""></audio>
+
+  <script>
+    // -- Game constants and state --
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let W = canvas.width, H = canvas.height;
+
+    // UI elements
+    const levelEl = document.getElementById('level');
+    const pointsEl = document.getElementById('points');
+    const highEl = document.getElementById('high');
+    const livesEl = document.getElementById('lives');
+    const bricksLeftEl = document.getElementById('bricksLeft');
+    const nextRewardEl = document.getElementById('nextReward');
+
+    const settingsBtn = document.getElementById('settingsBtn');
+    const settingsModal = document.getElementById('settings');
+    const closeSettings = document.getElementById('closeSettings');
+    const applySettings = document.getElementById('applySettings');
+
+    const pauseBtn = document.getElementById('pauseBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const skipBtn = document.getElementById('skipBtn');
+    const saveBtn = document.getElementById('saveBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    const gifts = document.querySelectorAll('.gift');
+
+    const bgm = document.getElementById('bgm');
+
+    // persistent data
+    const STORE_KEY = 'megabrick_save_v1';
+    let save = JSON.parse(localStorage.getItem(STORE_KEY) || '{}') || {};
+    let highScore = save.highScore || 0;
+    highEl.textContent = highScore;
+
+    // gameplay state
+    let game = {
+      level: save.level || 1,
+      points: save.points || 0,
+      lives: save.lives || 3,
+      bricks: [],
+      bricksCount:0,
+      paddle:{w:120,h:12,x:W/2-60,y:H-40,speed:8},
+      ball:{x:W/2,y:H-80,r:9,vx:4,vy:-4,launched:false,multiplier:1},
+      paused:false,
+      fx:true,
+      music:true,
+      musicVol:0.45,
+      ballSpeed:1,
+      difficulty:'normal'
+    };
+
+    // scale elements for high levels
+    function bricksForLevel(level){
+      // rows increase slowly, up to 12; columns vary
+      const rows = Math.min(12, 3 + Math.floor(level/20) + (level%7===0?1:0));
+      const cols = Math.min(14, 5 + Math.floor((level%10)/2));
+      const strengthBase = 1 + Math.floor(level/50);
+      return {rows,cols,strengthBase};
+    }
+
+    function setupLevel(lv){
+      const {rows,cols,strengthBase} = bricksForLevel(lv);
+      const brickW = Math.floor((W - 60)/cols);
+      const brickH = 18;
+      game.bricks = [];
+      for(let r=0;r<rows;r++){
+        for(let c=0;c<cols;c++){
+          const x = 30 + c*brickW + 6*(c%2);
+          const y = 60 + r*(brickH+6);
+          const strength = strengthBase + (r%3);
+          game.bricks.push({x,y,w:brickW-8,h:brickH,strength,alive:true});
+        }
+      }
+      game.bricksCount = game.bricks.length;
+      bricksLeftEl.textContent = game.bricksCount;
+      nextRewardEl.textContent = `+${Math.max(20, 10 + Math.floor(lv*2))} pts`;
+    }
+
+    // resize handling (canvas uses fixed pixel but we'll draw scaled)
+    function resizeCanvas(){
+      // keep internal resolution but scale style for responsiveness
+      const rect = canvas.getBoundingClientRect();
+      // preserve internal width/height for consistent gameplay
+      // nothing to change here; we use fixed width/height declared in HTML
+    }
+    window.addEventListener('resize',resizeCanvas);
+
+    // Input
+    let mouseX = null;
+    canvas.addEventListener('mousemove',(e)=>{
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * (canvas.width/rect.width);
+      mouseX = x;
+      game.paddle.x = Math.max(10, Math.min(W - game.paddle.w - 10, x - game.paddle.w/2));
+    });
+    document.addEventListener('keydown',e=>{
+      if(e.key==='ArrowLeft'){game.paddle.x -= game.paddle.speed*1.8}
+      if(e.key==='ArrowRight'){game.paddle.x += game.paddle.speed*1.8}
+      if(e.key===' ' || e.key==='Spacebar'){launchBall()}
+    });
+    canvas.addEventListener('click', ()=>launchBall());
+
+    function launchBall(){
+      if(!game.ball.launched){
+        game.ball.launched = true;
+        // initial velocity depends on difficulty
+        const base = 4 * game.ballSpeed;
+        game.ball.vx = (Math.random()*2-1)*base;
+        game.ball.vy = -Math.abs(base);
+      }
+      if(game.paused) togglePause();
+    }
+
+    // Sounds (simple beeps using WebAudio)
+    let audioCtx=null;
+    function sfx(freq,dur=0.08,vol=0.15){
+      if(!game.fx) return;
+      if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      const o=audioCtx.createOscillator(); const g=audioCtx.createGain();
+      o.type='sine'; o.frequency.value=freq; g.gain.value=vol; o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime+dur);
+    }
+
+    // Draw utilities
+    function roundRect(x,y,w,h,r){
+      ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+    }
+
+    function draw(){
+      // background subtle overlay
+      ctx.clearRect(0,0,W,H);
+      // soft vignette
+      const grad = ctx.createLinearGradient(0,0,0,H);
+      grad.addColorStop(0,'rgba(0,0,0,0.25)'); grad.addColorStop(1,'rgba(0,0,0,0.25)');
+      ctx.fillStyle = grad; ctx.fillRect(0,0,W,H);
+
+      // bricks
+      for(const b of game.bricks){
+        if(!b.alive) continue;
+        const hue = 180 - (b.strength*12) % 180;
+        ctx.fillStyle = `rgba(${Math.max(20,200-(b.strength*14))},${Math.min(255,120+b.strength*8)},${Math.min(255,50+b.strength*10)},0.95)`;
+        roundRect(b.x,b.y,b.w,b.h,6); ctx.fill();
+        // inner shine
+        ctx.fillStyle='rgba(255,255,255,0.06)'; roundRect(b.x+6,b.y+4,b.w-12,b.h-8,4); ctx.fill();
+        // strength text
+        ctx.fillStyle='rgba(0,0,0,0.7)'; ctx.font='12px monospace'; ctx.textAlign='center'; ctx.fillText(b.strength,b.x+b.w/2,b.y+b.h/1.5);
+      }
+
+      // paddle
+      ctx.fillStyle='rgba(0,230,160,0.95)'; roundRect(game.paddle.x,game.paddle.y,game.paddle.w,game.paddle.h,8); ctx.fill();
+
+      // ball
+      ctx.beginPath(); ctx.arc(game.ball.x,game.ball.y,game.ball.r,0,Math.PI*2); ctx.fillStyle='rgba(255,255,255,0.95)'; ctx.fill();
+      // glow
+      ctx.beginPath(); ctx.arc(game.ball.x,game.ball.y,game.ball.r*2.6,0,Math.PI*2); ctx.fillStyle='rgba(0,220,160,0.03)'; ctx.fill();
+
+      // level text
+      ctx.fillStyle='rgba(255,255,255,0.06)'; ctx.font='48px sans-serif'; ctx.textAlign='left'; ctx.fillText(`Lv ${game.level}`,28,48);
+    }
+
+    // Game loop & collisions
+    function step(){
+      if(game.paused) return;
+      // ball physics
+      if(game.ball.launched){
+        game.ball.x += game.ball.vx; game.ball.y += game.ball.vy;
+      } else {
+        // stick ball on paddle
+        game.ball.x = game.paddle.x + game.paddle.w/2;
+        game.ball.y = game.paddle.y - game.ball.r - 4;
+      }
+
+      // walls
+      if(game.ball.x - game.ball.r <= 2){game.ball.x = game.ball.r+2; game.ball.vx *= -1; sfx(260,0.03)}
+      if(game.ball.x + game.ball.r >= W-2){game.ball.x = W-game.ball.r-2; game.ball.vx *= -1; sfx(260,0.03)}
+      if(game.ball.y - game.ball.r <= 2){game.ball.y = game.ball.r+2; game.ball.vy *= -1; sfx(320,0.03)}
+
+      // paddle collision
+      if(game.ball.y + game.ball.r >= game.paddle.y && game.ball.y + game.ball.r <= game.paddle.y + game.paddle.h + 6){
+        if(game.ball.x >= game.paddle.x && game.ball.x <= game.paddle.x + game.paddle.w){
+          // reflect with angle based on hit position
+          const rel = (game.ball.x - (game.paddle.x + game.paddle.w/2)) / (game.paddle.w/2);
+          game.ball.vx = rel * 6 * game.ballSpeed;
+          game.ball.vy = -Math.abs(game.ball.vy)*0.9;
+          sfx(480,0.02);
+        }
+      }
+
+      // bricks collision
+      for(const b of game.bricks){
+        if(!b.alive) continue;
+        if(game.ball.x + game.ball.r > b.x && game.ball.x - game.ball.r < b.x + b.w && game.ball.y + game.ball.r > b.y && game.ball.y - game.ball.r < b.y + b.h){
+          // basic collision response: invert vy
+          game.ball.vy *= -1; b.strength--;
+          if(b.strength<=0){b.alive=false; game.bricksCount--; game.points += 10*game.ball.multiplier; if(game.points>highScore){highScore=game.points; localStorage.setItem(STORE_KEY, JSON.stringify({...save,highScore})); highEl.textContent=highScore}}
+          else{game.points += 5*game.ball.multiplier}
+          bricksLeftEl.textContent = game.bricksCount;
+          pointsEl.textContent = game.points;
+          sfx(200 + Math.random()*400,0.04);
+        }
+      }
+
+      // bottom (lose life)
+      if(game.ball.y - game.ball.r > H){
+        game.lives -= 1; livesEl.textContent = game.lives; sfx(150,0.2);
+        if(game.lives<=0){
+          // game over - reset everything but keep high score and level maybe
+          alert('GAME OVER — You reached level '+game.level+' with '+game.points+' points');
+          game = {...game,level:1,points:0,lives:3,ball:{...game.ball,launched:false}};
+          save = {}; localStorage.removeItem(STORE_KEY);
+          levelEl.textContent=game.level; pointsEl.textContent=game.points; livesEl.textContent=game.lives;
+          setupLevel(1); return;
+        } else {
+          // respawn ball on paddle
+          game.ball.launched=false; game.ball.vx=4; game.ball.vy=-4; game.ball.x = game.paddle.x + game.paddle.w/2; game.ball.y = game.paddle.y - game.ball.r - 4;
+        }
+      }
+
+      // level complete
+      if(game.bricksCount<=0){
+        // reward and advance
+        const reward = Math.max(20, 10 + Math.floor(game.level*2));
+        game.points += reward;
+        alert(`Level ${game.level} cleared! +${reward} pts`);
+        game.level += 1; levelEl.textContent = game.level; pointsEl.textContent = game.points; if(game.points>highScore){highScore=game.points; localStorage.setItem(STORE_KEY, JSON.stringify({...save,highScore})); highEl.textContent=highScore}
+        // small increase in lives occasionally
+        if(game.level%10===0) { game.lives = Math.min(9, game.lives+1); livesEl.textContent=game.lives }
+        // increase ball speed gradually
+        game.ballSpeed = 1 + Math.min(1.8, game.level/200);
+        setupLevel(game.level);
+        // reset ball
+        game.ball.launched=false; game.ball.vx = 4*game.ballSpeed; game.ball.vy = -4*game.ballSpeed;
+        // persist some progress
+        save.level = game.level; save.points = game.points; save.lives = game.lives; save.highScore = highScore; localStorage.setItem(STORE_KEY, JSON.stringify(save));
+      }
+
+      // clamp paddle
+      game.paddle.x = Math.max(6, Math.min(W-game.paddle.w-6, game.paddle.x));
+
+      draw();
+    }
+
+    // Initialize
+    function init(){
+      W = canvas.width; H = canvas.height; game.paddle.y = H - 46; game.ball.x = W/2; game.ball.y = game.paddle.y - 20;
+      levelEl.textContent = game.level; pointsEl.textContent = game.points; livesEl.textContent = game.lives; highEl.textContent = highScore; bricksLeftEl.textContent='0';
+      setupLevel(game.level);
+      // music (optional): create a soft tone via oscillator and looped by JS for ambiance
+      if(game.music){ try{ const ctx2 = new (window.AudioContext||window.webkitAudioContext)(); const o=ctx2.createOscillator(); const g=ctx2.createGain(); o.type='sine'; o.frequency.value=110; g.gain.value=0.02; o.connect(g); g.connect(ctx2.destination); o.start(); o.stop(ctx2.currentTime+0.2); }catch(e){}}
+
+      // main loop
+      setInterval(step,1000/60);
+    }
+
+    // Pause toggle
+    function togglePause(){ game.paused = !game.paused; pauseBtn.textContent = game.paused ? '▶️ Resume' : '⏸️ Pause'; }
+    pauseBtn.addEventListener('click',()=>{togglePause()});
+
+    // Settings UI
+    settingsBtn.addEventListener('click',()=>{settingsModal.classList.add('open');});
+    closeSettings.addEventListener('click',()=>settingsModal.classList.remove('open'));
+    applySettings.addEventListener('click',()=>{
+      // read controls
+      game.music = document.getElementById('musicToggle').checked;
+      game.musicVol = parseFloat(document.getElementById('musicVol').value);
+      game.fx = document.getElementById('fxToggle').checked;
+      game.ballSpeed = parseFloat(document.getElementById('speedRange').value);
+      game.difficulty = document.getElementById('difficulty').value;
+      settingsModal.classList.remove('open');
+      sfx(800,0.02);
+    });
+
+    // Gifts
+    gifts.forEach(g=>g.addEventListener('click',()=>{
+      const amount = parseInt(g.dataset.amount);
+      if(confirm(`Send a gift of ${amount} points to the developer? This is simulated and will add points to your score.`)){
+        game.points += amount; pointsEl.textContent = game.points;
+        save.points = game.points; localStorage.setItem(STORE_KEY, JSON.stringify(save));
+        alert('Thanks for the gift! Developer ❤ — simulated payment.');
+      }
+    }));
+
+    // Quick buttons
+    restartBtn.addEventListener('click',()=>{
+      if(confirm('Restart current level?')){ setupLevel(game.level); game.ball.launched=false; game.ball.x=game.paddle.x+game.paddle.w/2; game.ball.y=game.paddle.y-20; game.points = Math.max(0, game.points- Math.floor(game.level*2)); pointsEl.textContent = game.points }
+    });
+    skipBtn.addEventListener('click',()=>{
+      if(game.points >= 500){ if(confirm('Skip this level for 500 pts?')){ game.points -=500; game.level+=1; setupLevel(game.level); levelEl.textContent = game.level; pointsEl.textContent = game.points } }
+      else alert('You need 500 points to skip a level.');
+    });
+    saveBtn.addEventListener('click',()=>{ save.level=game.level; save.points=game.points; save.lives=game.lives; save.highScore=highScore; localStorage.setItem(STORE_KEY, JSON.stringify(save)); alert('Progress saved!') });
+    resetBtn.addEventListener('click',()=>{ if(confirm('Reset all progress?')){ localStorage.removeItem(STORE_KEY); location.reload(); } });
+
+    // small helpers
+    document.getElementById('level').textContent = game.level;
+    document.getElementById('points').textContent = game.points;
+    document.getElementById('lives').textContent = game.lives;
+
+    // start
+    init();
+
+    // expose a console helper for advanced tweaking (for your hacking vibe)
+    window.MERAB = {game,setupLevel,save,STORE_KEY};
+
+  </script></body>
+  </html>
